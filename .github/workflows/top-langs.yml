@@ -1,0 +1,50 @@
+name: Update top languages card
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # ежедневно, 08:17 по Ташкенту
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/top-langs.yml"
+      - ".github/scripts/generate-top-langs.mjs"
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Clone github-readme-stats (pinned)
+        run: |
+          git clone https://github.com/anuraghazra/github-readme-stats.git /tmp/grs
+          cd /tmp/grs
+          git checkout 54a7985aeefda00d5eadb55b80c17c7f976c37d2
+          npm ci --omit=dev --ignore-scripts
+
+      - name: Generate card
+        env:
+          PAT_1: ${{ secrets.GITHUB_TOKEN }}
+          GH_USERNAME: rasa04
+          OUT_FILE: ${{ github.workspace }}/assets/top-langs.svg
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/assets"
+          cp .github/scripts/generate-top-langs.mjs /tmp/grs/
+          cd /tmp/grs
+          node generate-top-langs.mjs
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/top-langs.svg
+          git diff --cached --quiet || git commit -m "chore: update top-langs card"
+          git push
